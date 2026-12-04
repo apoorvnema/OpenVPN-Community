@@ -1,0 +1,26 @@
+# Web GUI for managing VPN clients. Set up and started by ./setup-gui.sh
+# It runs the same scripts as the command line, so GUI and CLI always stay in sync.
+services:
+  vpn-gui:
+    build: ./gui
+    image: openvpn-community-gui:local
+    container_name: openvpn-gui
+    restart: unless-stopped
+    environment:
+      - VPN_TYPE=openvpn
+      - REPO_DIR=${HOST_DIR}
+      - DATA_DIR=/data
+    volumes:
+      # The scripts start/exec into the VPN container through the host's Docker daemon
+      - /var/run/docker.sock:/var/run/docker.sock
+      # The repository is mounted at the same path as on the host so the scripts' $PWD
+      # bind mounts resolve correctly
+      - ${HOST_DIR}:${HOST_DIR}
+      - ./gui-data:/data
+    ports:
+      - "${GUI_BIND:-127.0.0.1}:${GUI_PORT:-8443}:8443"
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"

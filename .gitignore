@@ -1,2 +1,7 @@
 .env
+openvpn-data/
+.env.tmp
 ovpn-data/
+gui-data/
+*.ovpn
+__pycache__/
