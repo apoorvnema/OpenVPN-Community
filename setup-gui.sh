@@ -7,7 +7,7 @@
 #        ./setup-gui.sh --password   change the admin password
 #
 # Optional environment override:
-#   GUI_PORT   port the GUI listens on (default: 8443)
+#   GUI_PORT   port the GUI listens on (default: the value saved in .env, else 8443)
 
 set -e
 
@@ -15,7 +15,14 @@ PROJECT="openvpn-gui"
 COMPOSE_FILE="docker-compose.gui.yaml"
 VPN_CHECK="openvpn-data/conf/openvpn.conf"
 VPN_SETUP_SCRIPT="setup-openvpn.sh"
-GUI_PORT="${GUI_PORT:-8443}"
+CONTAINER_NAME="openvpn-gui"
+DEFAULT_GUI_PORT=8443
+
+# Port: GUI_PORT environment variable > value already saved in .env > default
+if [ -z "$GUI_PORT" ] && [ -f .env ]; then
+    GUI_PORT=$(grep -E '^GUI_PORT=' .env | tail -n 1 | cut -d= -f2)
+fi
+GUI_PORT="${GUI_PORT:-$DEFAULT_GUI_PORT}"
 
 echo "=== VPN Web GUI Setup Script ==="
 
@@ -82,6 +89,21 @@ case ${access:-1} in
         exit 1
         ;;
 esac
+
+# Make sure the port is free (or already used by this GUI)
+PORT_OWNER=$(docker ps --filter "publish=$GUI_PORT" --format '{{.Names}}' | grep -vx "$CONTAINER_NAME" | head -n 1 || true)
+if [ -z "$PORT_OWNER" ] \
+    && ! docker ps --filter "publish=$GUI_PORT" --format '{{.Names}}' | grep -qx "$CONTAINER_NAME" \
+    && (exec 3<>"/dev/tcp/127.0.0.1/$GUI_PORT") 2>/dev/null; then
+    PORT_OWNER="another program"
+fi
+if [ -n "$PORT_OWNER" ]; then
+    echo ""
+    echo "Error: port $GUI_PORT is already in use by $PORT_OWNER."
+    echo "Choose another port, for example:"
+    echo "  GUI_PORT=$((GUI_PORT + 2)) ./setup-gui.sh"
+    exit 1
+fi
 
 set_env HOST_DIR "$PWD"
 set_env GUI_BIND "$GUI_BIND"
