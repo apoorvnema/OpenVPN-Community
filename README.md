@@ -11,7 +11,10 @@ After running the setup script, your directory structure will look like this:
 .
 ├── README.md
 ├── create-client.sh
+├── docker-compose.gui.yaml
 ├── docker-compose.yaml
+├── gui/                  # web GUI (optional)
+├── gui-data/             # GUI password hash and HTTPS certificate (created by setup-gui.sh)
 ├── list-clients.sh
 ├── openvpn-data/
 │   └── conf/
@@ -22,7 +25,9 @@ After running the setup script, your directory structure will look like this:
 │       ├── pki/
 │       └── server.conf
 ├── revoke-client.sh
-└── setup-openvpn.sh
+├── setup-gui.sh
+├── setup-openvpn.sh
+└── show-client.sh
 ```
 
 Key files:
@@ -59,7 +64,7 @@ Key files:
 
 2. Make the scripts executable:
    ```bash
-   chmod +x setup-openvpn.sh create-client.sh revoke-client.sh list-clients.sh
+   chmod +x *.sh
    ```
 
 3. Run the setup script:
@@ -107,16 +112,72 @@ Key files:
   ```bash
   ./revoke-client.sh client-name
   ```
-  The server picks up the updated CRL automatically; to be certain, restart it with `docker-compose restart openvpn`.
+  The server picks up the updated CRL automatically for new connections; a client that is connected at that moment stays connected until it reconnects, so restart the server to cut it off immediately: `docker-compose restart openvpn`. Use `-y` to skip the confirmation prompt.
 
 - To list all clients with their status (ACTIVE/OFFLINE), last login, session duration and real IP:
   ```bash
   ./list-clients.sh
   ```
-  Requires the `openvpn` container to be running and GNU awk (`gawk`) on the host.
+  Requires the `openvpn` container to be running. Works with the default awk on Ubuntu/Debian (mawk 1.3.4+) or GNU awk. The status is refreshed by OpenVPN every 60 seconds, and `--json` prints machine-readable output.
+
+- To export an existing client's `.ovpn` file again (no passphrase needed):
+  ```bash
+  ./show-client.sh client-name
+  ```
+
+- For scripting, `create-client.sh` and `revoke-client.sh` can run without prompts by passing the CA passphrase in the environment:
+  ```bash
+  EASYRSA_PASSIN="pass:your-ca-passphrase" ./revoke-client.sh -y client-name
+  ```
 
 - Each client gets their own `.ovpn` file
 - Keep these files secure as they contain the certificates needed to connect to your VPN
+
+## Web GUI (optional)
+
+Manage clients from your browser instead of (or as well as) the command line. The GUI runs the very same scripts, so both always show the same clients: a client created in the GUI appears in `./list-clients.sh`, and one revoked from the CLI disappears from the GUI.
+
+What it does:
+- Sign in with an admin password
+- Client list with Active/Offline status, last login, session duration and real IP (refreshes every 10 seconds), plus search
+- Add a client and download its `.ovpn` file
+- Download the `.ovpn` file of any existing client
+- Revoke a client
+- Works on phones, light and dark mode
+
+Creating and revoking ask for the CA passphrase each time; it is passed to the script once and never stored.
+
+### Set up the GUI
+
+Run this after `./setup-openvpn.sh`:
+```bash
+./setup-gui.sh
+```
+- Choose **Private** (recommended): the GUI only listens on the server itself, and you reach it through an SSH tunnel:
+  ```bash
+  ssh -L 8443:localhost:8443 user@your-server-ip
+  ```
+  then open https://localhost:8443
+- Or choose **Public**: open https://your-server-ip:8443, and allow TCP 8443 in your firewall / security group **only from your own IP address**
+- Pick an admin password when asked
+
+The GUI uses a self-signed HTTPS certificate, so your browser warns about it the first time. To use your own certificate, replace `gui-data/tls.crt` and `gui-data/tls.key`, then restart the GUI.
+
+### Manage the GUI
+
+```bash
+./setup-gui.sh --password                                            # change the admin password
+./setup-gui.sh                                                       # change access mode/port, or rebuild after git pull
+docker compose -p openvpn-gui -f docker-compose.gui.yaml logs -f     # GUI logs
+docker compose -p openvpn-gui -f docker-compose.gui.yaml down        # stop the GUI (the VPN keeps running)
+```
+Set `GUI_PORT=9443 ./setup-gui.sh` to use another port.
+
+### GUI security
+
+- The GUI container controls Docker on the server (it needs this to run the scripts), which is equivalent to root access. Anyone who can sign in can create and revoke VPN clients, so use a strong password and prefer Private mode.
+- After 5 wrong passwords from the same address, sign-in is blocked for 5 minutes.
+- Sessions expire after 12 hours.
 
 ## Security Notes
 

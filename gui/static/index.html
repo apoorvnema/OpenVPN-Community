@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VPN Manager</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <!-- Login -->
+  <main id="login-view" class="login" hidden>
+    <form id="login-form" class="card login-card">
+      <div class="brand"><span class="logo" aria-hidden="true"></span><span class="brand-name">VPN Manager</span></div>
+      <label for="password">Admin password</label>
+      <input id="password" type="password" autocomplete="current-password" required autofocus>
+      <p id="login-error" class="error" role="alert"></p>
+      <button type="submit" class="btn primary wide">Sign in</button>
+    </form>
+  </main>
+
+  <!-- Dashboard -->
+  <div id="app-view" hidden>
+    <header class="topbar">
+      <div class="brand"><span class="logo" aria-hidden="true"></span><span class="brand-name" id="brand-name">VPN Manager</span></div>
+      <div class="topbar-actions">
+        <span id="refreshed" class="muted small"></span>
+        <button id="logout" class="btn ghost">Sign out</button>
+      </div>
+    </header>
+
+    <main class="container">
+      <section class="stats">
+        <div class="card stat"><span class="stat-label">Total clients</span><span class="stat-value" id="stat-total">–</span></div>
+        <div class="card stat"><span class="stat-label">Active</span><span class="stat-value ok" id="stat-active">–</span></div>
+        <div class="card stat"><span class="stat-label">Offline</span><span class="stat-value" id="stat-offline">–</span></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>Clients</h2>
+          <div class="card-head-actions">
+            <input id="search" type="search" placeholder="Search clients" aria-label="Search clients">
+            <button id="add-btn" class="btn primary">+ Add client</button>
+          </div>
+        </div>
+        <p id="list-error" class="error banner" role="alert" hidden></p>
+        <div class="table-wrap">
+          <table>
+            <thead id="thead"></thead>
+            <tbody id="tbody"><tr><td class="empty" colspan="8">Loading…</td></tr></tbody>
+          </table>
+        </div>
+        <p class="muted small footnote" id="footnote"></p>
+      </section>
+    </main>
+  </div>
+
+  <!-- Add client dialog -->
+  <dialog id="add-dialog">
+    <form id="add-form" method="dialog">
+      <h3>Add client</h3>
+      <label for="add-name">Client name</label>
+      <input id="add-name" required pattern="[A-Za-z0-9_\-]{1,64}" placeholder="e.g. john-laptop" autocomplete="off">
+      <p class="muted small">Letters, numbers, “-” and “_” only.</p>
+      <div class="passphrase-field">
+        <label for="add-pass">CA passphrase</label>
+        <input id="add-pass" type="password" autocomplete="off">
+        <p class="muted small">The passphrase you set during setup. It is used once and never stored.</p>
+      </div>
+      <p id="add-error" class="error" role="alert"></p>
+      <div class="dialog-actions">
+        <button type="button" class="btn ghost" data-close>Cancel</button>
+        <button type="submit" class="btn primary" id="add-submit">Create</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Revoke dialog -->
+  <dialog id="revoke-dialog">
+    <form id="revoke-form" method="dialog">
+      <h3>Revoke <span id="revoke-name"></span>?</h3>
+      <p>This client will no longer be able to connect, and its keys are deleted from the server. This cannot be undone.</p>
+      <div class="passphrase-field">
+        <label for="revoke-pass">CA passphrase</label>
+        <input id="revoke-pass" type="password" autocomplete="off">
+      </div>
+      <p id="revoke-error" class="error" role="alert"></p>
+      <div class="dialog-actions">
+        <button type="button" class="btn ghost" data-close>Cancel</button>
+        <button type="submit" class="btn danger" id="revoke-submit">Revoke</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- QR dialog -->
+  <dialog id="qr-dialog">
+    <h3 id="qr-title">QR code</h3>
+    <p class="muted small">Scan with the WireGuard mobile app (“+” → “Scan from QR code”).</p>
+    <div class="qr-box"><img id="qr-img" alt="Client configuration QR code"></div>
+    <div class="dialog-actions">
+      <button type="button" class="btn primary" data-close>Done</button>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>
